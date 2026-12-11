@@ -2,6 +2,7 @@ pipeline {
 
     agent any
 
+
     environment {
 
         APP_NAME = "project-pulse"
@@ -24,7 +25,7 @@ pipeline {
 
             steps {
 
-                echo "Checking out source code"
+                echo "Cloning Project Pulse Repository"
 
                 git branch: 'main',
                     url: 'https://github.com/yxsh09/project-pulse.git'
@@ -64,7 +65,6 @@ pipeline {
 
 
 
-
         stage('Docker Build') {
 
             steps {
@@ -72,8 +72,10 @@ pipeline {
                 echo "Building Docker Image"
 
                 sh '''
-                    docker build \
-                    -t ${APP_NAME}:${IMAGE_TAG} .
+
+                docker build \
+                -t ${APP_NAME}:${IMAGE_TAG} .
+
                 '''
 
             }
@@ -81,25 +83,50 @@ pipeline {
 
 
 
-
-        stage('Docker Login to ECR') {
+        stage('AWS ECR Login') {
 
             steps {
 
-                echo "Authenticating with AWS ECR"
+                echo "Login to AWS ECR"
 
 
-                sh '''
+                withCredentials([
 
-                aws ecr get-login-password \
-                --region ${AWS_REGION} | \
-                docker login \
-                --username AWS \
-                --password-stdin ${ECR_REGISTRY}
+                    string(
+                    credentialsId: 'AWS_ACCESS_KEY_ID',
+                    variable: 'AWS_ACCESS_KEY_ID'
+                    ),
 
-                '''
+                    string(
+                    credentialsId: 'AWS_SECRET_ACCESS_KEY',
+                    variable: 'AWS_SECRET_ACCESS_KEY'
+                    )
+
+                ]) {
+
+
+                    sh '''
+
+                    aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID
+
+                    aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY
+
+                    aws configure set region ${AWS_REGION}
+
+
+                    aws ecr get-login-password \
+                    --region ${AWS_REGION} | \
+                    docker login \
+                    --username AWS \
+                    --password-stdin ${ECR_REGISTRY}
+
+
+                    '''
+
+                }
 
             }
+
         }
 
 
@@ -109,7 +136,7 @@ pipeline {
 
             steps {
 
-                echo "Tagging Image"
+                echo "Tagging Docker Image"
 
 
                 sh '''
@@ -119,54 +146,70 @@ pipeline {
                 ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}
 
 
+
                 docker tag \
                 ${APP_NAME}:${IMAGE_TAG} \
                 ${ECR_REGISTRY}/${ECR_REPOSITORY}:latest
+
 
                 '''
 
             }
         }
-
 
 
 
 
         stage('Push Image to ECR') {
 
+
             steps {
+
 
                 echo "Pushing Image to AWS ECR"
 
 
                 sh '''
 
+
                 docker push \
                 ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}
+
 
 
                 docker push \
                 ${ECR_REGISTRY}/${ECR_REPOSITORY}:latest
 
+
+
                 '''
 
             }
-        }
 
+        }
 
 
 
 
         stage('Deployment') {
 
+
             steps {
 
-                echo "Deployment stage"
 
-                echo "Next: Kubernetes EKS deployment"
+                echo '''
+
+                Docker image pushed successfully.
+
+                Next step:
+                Deploy to AWS EKS using Kubernetes.
+
+                '''
 
             }
+
         }
+
 
     }
 
@@ -178,10 +221,12 @@ pipeline {
         success {
 
             echo '''
+
             ==================================
-            BUILD SUCCESSFUL
-            Docker Image pushed to ECR
+            PROJECT PULSE PIPELINE SUCCESSFUL
+            Image pushed to AWS ECR
             ==================================
+
             '''
 
         }
@@ -189,15 +234,17 @@ pipeline {
 
         failure {
 
+
             echo '''
+
             ==================================
-            BUILD FAILED
-            Check Jenkins Console Logs
+            PROJECT PULSE PIPELINE FAILED
+            Check logs
             ==================================
+
             '''
 
         }
-
 
     }
 
