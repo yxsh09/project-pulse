@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: project-pulse-service
+
+spec:
+
+  type: LoadBalancer
+
+  selector:
+    app: project-pulse
+
+  ports:
+
+  - port: 80
+    targetPort: 8080

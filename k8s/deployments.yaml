@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: project-pulse
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: project-pulse
+
+  template:
+
+    metadata:
+      labels:
+        app: project-pulse
+
+    spec:
+
+      containers:
+
+      - name: project-pulse
+
+        image: 627581621088.dkr.ecr.ap-south-1.amazonaws.com/project-pulse:latest
+
+        ports:
+
+        - containerPort: 8080
